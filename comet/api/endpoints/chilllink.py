@@ -112,7 +112,7 @@ async def chilllink_streams(
     stremio_streams = stremio_response["streams"]
     sources = [
         {
-            "id": stream["behaviorHints"]["bingeGroup"],
+            "id": stream["_chilllink_id"],
             "title": stream["behaviorHints"]["filename"],
             "url": stream["url"],
             "metadata": stream["_chilllink"],

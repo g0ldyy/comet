@@ -44,6 +44,22 @@ def _tracker_sources(candidates: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(f"tracker:{tracker}" for tracker in normalize_trackers(candidates))
 
 
+def _binge_group(service: str, parsed) -> str:
+    """Name the kind of release a stream is, so Stremio can autoplay the next episode.
+
+    Stremio plays the next episode with the first stream whose bingeGroup equals
+    the one being watched. The group must therefore stay the same from one episode
+    to the next: nothing specific to a single torrent, such as its info hash.
+    """
+    parts = (
+        service,
+        getattr(parsed, "resolution", None),
+        getattr(parsed, "quality", None),
+        getattr(parsed, "group", None),
+    )
+    return "comet|" + "|".join(str(part or "").lower() for part in parts)
+
+
 def _first_meta_value(value):
     if isinstance(value, list):
         return value[0] if value else ""
@@ -455,10 +471,11 @@ async def stream(
             if deduplicate_streams and info_hash in added_hashes and is_cached:
                 continue
 
-            behavior_hints = {
-                "bingeGroup": f"comet|{service}|{info_hash}",
-                "filename": rtn_data.raw_title,
-            }
+            behavior_hints = {"filename": rtn_data.raw_title}
+            # Only cached streams join a binge group, so autoplay never lands on
+            # a torrent the debrid service would first have to download.
+            if is_cached:
+                behavior_hints["bingeGroup"] = _binge_group(service, rtn_data)
             if torrent_size is not None:
                 behavior_hints["videoSize"] = torrent_size
             if kodi_meta is not None:
@@ -484,6 +501,7 @@ async def stream(
                 the_stream["_chilllink"] = format_chilllink(
                     formatted_components, is_cached
                 )
+                the_stream["_chilllink_id"] = f"comet|{service}|{info_hash}"
 
             file_index = torrent.get("fileIndex")
             file_index_str = (
@@ -508,7 +526,7 @@ async def stream(
                 continue
 
             behavior_hints = {
-                "bingeGroup": f"comet|torrent|{info_hash}",
+                "bingeGroup": _binge_group("torrent", rtn_data),
                 "filename": rtn_data.raw_title,
             }
             if torrent_size is not None:
@@ -535,6 +553,7 @@ async def stream(
 
             if chilllink:
                 the_stream["_chilllink"] = format_chilllink(formatted_components, False)
+                the_stream["_chilllink_id"] = f"comet|torrent|{info_hash}"
 
             if torrent.get("fileIndex") is not None:
                 the_stream["fileIdx"] = torrent["fileIndex"]
