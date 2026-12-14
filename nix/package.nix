@@ -57,7 +57,14 @@ stdenvNoCC.mkDerivation {
 
   nativeBuildInputs = [ makeWrapper ];
 
-  # Comet resolves comet/templates and data/ against the working directory, so the module runs it from a state directory holding a link to this tree.
+  # Comet opens its templates and status videos relative to the working directory; point them at the installed tree so only data/ stays relative and writable.
+  postPatch = ''
+    substituteInPlace comet/api/endpoints/config.py comet/api/endpoints/admin.py \
+      --replace-fail '"comet/templates"' "\"$out/share/comet/comet/templates\""
+    substituteInPlace comet/services/status_video.py \
+      --replace-fail '"comet/assets/status_videos"' "\"$out/share/comet/comet/assets/status_videos\""
+  '';
+
   installPhase = ''
     runHook preInstall
     mkdir -p $out/share/comet

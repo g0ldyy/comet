@@ -25,8 +25,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.comet;
-      defaultText = lib.literalExpression "pkgs.comet";
+      default = pkgs.callPackage ./package.nix { };
+      defaultText = lib.literalExpression "pkgs.callPackage ./package.nix { }";
       description = "The Comet package to run.";
     };
 
@@ -133,9 +133,8 @@ in
       }
       // lib.mapAttrs (_: toEnvValue) cfg.settings;
 
-      # Comet loads comet/templates and writes data/ relative to its working directory, so the state directory links to the packaged sources.
+      # Comet writes data/ relative to its working directory.
       preStart = ''
-        ln -sfn ${cfg.package}/share/comet/comet ${stateDir}/comet
         mkdir -p ${stateDir}/data
       '';
 
